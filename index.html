@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dink &amp; Dash Courts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--ink:#12202b;--blue:#2f5d8c;--teal:#3f8f86;--ball:#dfeb3c;--paper:#eef3f1;--line:#f7f9f8;--mute:#5d6e78;--bad:#b3392f;--ok:#237a55}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 Archivo,system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--blue);color:var(--line);padding:20px 24px 0;border-bottom:6px solid var(--teal)}
+header h1{margin:0;font-size:clamp(28px,5vw,44px);font-stretch:75%;font-weight:800;letter-spacing:-.01em}
+header h1 i{font-style:normal;color:var(--ball)}
+nav{display:flex;gap:4px;margin-top:14px}
+nav button{background:transparent;border:0;color:#cfe0ee;font:inherit;font-weight:600;padding:10px 18px;cursor:pointer;border-radius:8px 8px 0 0}
+nav button[aria-selected=true]{background:var(--paper);color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:24px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.bar{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input,select{font:inherit;padding:9px 11px;border:1.5px solid #b8c7c3;border-radius:8px;background:#fff;min-width:0}
+.btn{font:inherit;font-weight:700;background:var(--ink);color:#fff;border:0;border-radius:8px;padding:10px 18px;cursor:pointer}
+.btn.alt{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+/* court-line grid */
+.court{overflow-x:auto;background:var(--blue);padding:10px;border-radius:12px}
+.grid{display:grid;grid-template-columns:70px repeat(var(--n),minmax(110px,1fr));border:3px solid var(--line);background:var(--teal);min-width:560px}
+.grid>div{border:1px solid rgba(247,249,248,.55);padding:0;min-height:42px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--line)}
+.grid .h{font-weight:700;background:var(--blue);min-height:44px}
+.grid .t{background:var(--blue);font-variant-numeric:tabular-nums}
+.slot{width:100%;height:100%;min-height:42px;border:0;background:transparent;color:var(--line);font:inherit;font-size:13px;cursor:pointer}
+.slot:hover:not([disabled]){background:rgba(255,255,255,.2)}
+.slot[aria-pressed=true]{background:var(--ball);color:var(--ink);font-weight:700}
+.slot[disabled]{background:rgba(18,32,43,.35);color:#c9d6dd;cursor:not-allowed;text-decoration:line-through}
+.slot.past{opacity:.35}
+.cart{position:sticky;bottom:12px;margin-top:16px;background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.cart .btn{background:var(--ball);color:var(--ink)}
+dialog{border:0;border-radius:14px;padding:24px;max-width:460px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(18,32,43,.6)}
+dialog h2{margin:0 0 4px}
+.form{display:grid;gap:12px;margin-top:14px}
+.pay{display:grid;gap:8px}
+.pay label{flex-direction:row;display:flex;gap:10px;align-items:center;border:1.5px solid #b8c7c3;border-radius:8px;padding:9px 12px;font-weight:600;cursor:pointer}
+.pay label:has(input:checked){border-color:var(--blue);background:#e6eff7}
+.note{font-size:14px;color:var(--mute);margin:0}
+.msg{margin:10px 0 0;font-weight:600}.msg.err{color:var(--bad)}.msg.ok{color:var(--ok)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:#fff;border-radius:10px;padding:14px 16px;border-left:6px solid var(--teal)}
+.stat b{display:block;font-size:28px;font-stretch:80%;font-variant-numeric:tabular-nums}
+.stat span{font-size:14px;color:var(--mute)}
+.tw{overflow-x:auto;background:#fff;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e1e9e6;vertical-align:top}
+th{background:#e6eff7;font-weight:700}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;background:#e1e9e6}
+.tag.paid,.tag.confirmed{background:#d3efe2;color:var(--ok)}.tag.pending,.tag.unpaid{background:#fbf3b5}.tag.cancelled,.tag.refunded{background:#f6d6d2;color:var(--bad)}
+.hidden{display:none}
+@media (prefers-reduced-motion:no-preference){dialog[open]{animation:pop .18s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dink &amp; <i>Dash</i> Courts</h1>
+  <nav role="tablist">
+    <button role="tab" id="tab-book" aria-selected="true">Book a court</button>
+    <button role="tab" id="tab-admin" aria-selected="false">Dashboard</button>
+  </nav>
+</header>
+<main>
+  <section id="book">
+    <div class="bar">
+      <label>Date <input type="date" id="date"></label>
+      <button class="btn alt" id="prev">Previous day</button>
+      <button class="btn alt" id="next">Next day</button>
+    </div>
+    <p class="note" id="setup" hidden></p>
+    <div class="court"><div class="grid" id="grid"></div></div>
+    <div class="cart" id="cart" hidden>
+      <span id="cartText"></span>
+      <button class="btn" id="checkout">Continue to payment</button>
+    </div>
+    <p class="msg" id="bookMsg" role="status"></p>
+  </section>
+
+  <section id="admin" class="hidden">
+    <form id="login" class="form" style="max-width:340px">
+      <h2 style="margin:0">Staff sign in</h2>
+      <label>Email <input type="email" id="email" required autocomplete="username"></label>
+      <label>Password <input type="password" id="pw" required autocomplete="current-password"></label>
+      <button class="btn">Sign in</button>
+      <p class="msg err" id="loginMsg" role="alert"></p>
+    </form>
+    <div id="dash" class="hidden">
+      <div class="bar">
+        <label>From <input type="date" id="from"></label>
+        <label>To <input type="date" id="to"></label>
+        <label>Status
+          <select id="fstatus"><option value="">All</option><option>pending</option><option>confirmed</option><option>cancelled</option></select>
+        </label>
+        <button class="btn alt" id="refresh">Refresh</button>
+        <button class="btn alt" id="logout">Sign out</button>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="tw"><table>
+        <thead><tr><th>When</th><th>Court</th><th>Player</th><th>Payment</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p class="msg" id="dashMsg" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" class="form" id="payForm">
+    <div><h2>Confirm your booking</h2><p class="note" id="sum"></p></div>
+    <label>Full name <input id="cn" required autocomplete="name"></label>
+    <label>Mobile number <input id="cp" type="tel" required autocomplete="tel"></label>
+    <label>Email (optional) <input id="ce" type="email" autocomplete="email"></label>
+    <fieldset class="pay" id="methods" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">How will you pay?</legend></fieldset>
+    <p class="note" id="instr"></p>
+    <label id="refWrap" class="hidden">Payment reference number <input id="ref"></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn alt" id="cancelDlg">Cancel</button>
+      <button class="btn" id="submitBtn">Book now</button>
+    </div>
+    <p class="msg err" id="dlgMsg" role="alert"></p>
+  </form>
+</dialog>
+
+<script>
+// ====== 1. Add your Supabase project details (Project Settings > API) ======
+const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY";
+const OPEN_HOUR = 6, CLOSE_HOUR = 22;   // first slot 6:00, last slot ends 22:00
+// ============================================================================
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const peso = n => "₱" + Number(n).toLocaleString("en-PH", {minimumFractionDigits: 0, maximumFractionDigits: 2});
+const hr = h => { const x = h % 12 || 12; return x + (h < 12 || h === 24 ? " AM" : " PM"); };
+const ymd = d => d.toLocaleDateString("en-CA");
+const at = (day, h) => { const d = new Date(day + "T00:00:00"); d.setHours(h); return d; };
+
+const configured = !SUPABASE_URL.includes("YOUR-PROJECT");
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+let courts = [], methods = [], taken = [], picked = { court: null, hours: [] };
+
+// ---------- Tabs ----------
+function show(tab) {
+  $("book").classList.toggle("hidden", tab !== "book");
+  $("admin").classList.toggle("hidden", tab !== "admin");
+  $("tab-book").setAttribute("aria-selected", tab === "book");
+  $("tab-admin").setAttribute("aria-selected", tab === "admin");
+  if (tab === "admin") initAdmin();
+}
+$("tab-book").onclick = () => show("book");
+$("tab-admin").onclick = () => show("admin");
+
+// ---------- Booking grid ----------
+async function loadBase() {
+  if (!configured) {
+    $("setup").hidden = false;
+    $("setup").textContent = "Add your Supabase URL and anon key at the top of the script in index.html to go live. Showing demo courts for now.";
+    courts = [1,2,3,4].map(i => ({ id: i, name: "Court " + i, hourly_rate: 300 }));
+    methods = [{code:"cash",label:"Cash at the venue",instructions:"Pay at the front desk.",requires_reference:false},{code:"gcash",label:"GCash",instructions:"Send payment, then enter the reference number.",requires_reference:true}];
+    return;
+  }
+  const [c, m] = await Promise.all([
+    sb.from("courts").select("*").eq("active", true).order("id"),
+    sb.from("payment_methods").select("*").eq("active", true).order("sort")
+  ]);
+  courts = c.data || []; methods = m.data || [];
+}
+
+async function loadTaken() {
+  if (!configured) { taken = []; return; }
+  const day = $("date").value;
+  const { data } = await sb.from("availability").select("*")
+    .lt("starts_at", at(day, 24).toISOString()).gt("ends_at", at(day, 0).toISOString());
+  taken = data || [];
+}
+
+const isTaken = (court, h, day) => taken.some(t => t.court_id === court &&
+  new Date(t.starts_at) < at(day, h + 1) && new Date(t.ends_at) > at(day, h));
+
+async function drawGrid() {
+  picked = { court: null, hours: [] };
+  await loadTaken();
+  const day = $("date").value, g = $("grid"), now = new Date();
+  g.style.setProperty("--n", courts.length);
+  let html = '<div class="h"></div>' + courts.map(c => `<div class="h">${esc(c.name)}<br>${peso(c.hourly_rate)}/hr</div>`).join("");
+  for (let h = OPEN_HOUR; h < CLOSE_HOUR; h++) {
+    html += `<div class="t">${hr(h)}</div>`;
+    for (const c of courts) {
+      const past = at(day, h + 1) <= now, busy = isTaken(c.id, h, day);
+      html += `<div><button class="slot ${past ? "past" : ""}" data-c="${c.id}" data-h="${h}" aria-pressed="false" ${past || busy ? "disabled" : ""}>${busy ? "Taken" : "Open"}</button></div>`;
+    }
+  }
+  g.innerHTML = html;
+  updateCart();
+}
+
+$("grid").addEventListener("click", e => {
+  const b = e.target.closest(".slot"); if (!b || b.disabled) return;
+  const c = +b.dataset.c, h = +b.dataset.h;
+  if (picked.court !== c) picked = { court: c, hours: [h] };
+  else if (picked.hours.includes(h)) picked.hours = picked.hours.filter(x => x < h);
+  else picked.hours.push(h);
+  picked.hours.sort((a, b) => a - b);
+  // keep only one unbroken run, starting from the newest click
+  const run = [h]; 
+  for (let x = h - 1; picked.hours.includes(x); x--) run.unshift(x);
+  for (let x = h + 1; picked.hours.includes(x); x++) run.push(x);
+  if (picked.hours.includes(h)) picked.hours = run; 
+  document.querySelectorAll(".slot").forEach(s => s.setAttribute("aria-pressed", String(+s.dataset.c === picked.court && picked.hours.includes(+s.dataset.h))));
+  updateCart();
+});
+
+function summary() {
+  const c = courts.find(x => x.id === picked.court), n = picked.hours.length;
+  const start = picked.hours[0], end = picked.hours[n - 1] + 1;
+  return { c, n, start, end, total: c.hourly_rate * n,
+    text: `${c.name}, ${new Date($("date").value + "T00:00").toLocaleDateString("en-PH",{weekday:"short",month:"short",day:"numeric"})}, ${hr(start)} to ${hr(end)}` };
+}
+function updateCart() {
+  const has = picked.hours.length > 0;
+  $("cart").hidden = !has;
+  if (has) { const s = summary(); $("cartText").textContent = `${s.text} · ${s.n} hr · ${peso(s.total)}`; }
+}
+
+// ---------- Checkout ----------
+$("checkout").onclick = () => {
+  const s = summary();
+  $("sum").textContent = `${s.text} · ${peso(s.total)}`;
+  $("methods").innerHTML = methods.map((m, i) => `<label><input type="radio" name="pm" value="${esc(m.code)}" ${i === 0 ? "checked" : ""}> ${esc(m.label)}</label>`).join("") ;
+  $("methods").insertAdjacentHTML("afterbegin", '<legend style="font-weight:600;font-size:14px;margin-bottom:6px">How will you pay?</legend>');
+  methodChanged(); $("dlgMsg").textContent = ""; $("dlg").showModal();
+};
+function methodChanged() {
+  const code = document.querySelector("[name=pm]:checked")?.value, m = methods.find(x => x.code === code);
+  $("instr").textContent = m?.instructions || "";
+  $("refWrap").classList.toggle("hidden", !m?.requires_reference);
+  $("ref").required = !!m?.requires_reference;
+}
+$("methods").addEventListener("change", methodChanged);
+$("cancelDlg").onclick = () => $("dlg").close();
+
+$("payForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!configured) { $("dlgMsg").textContent = "Connect Supabase first (see top of the script)."; return; }
+  const s = summary(), day = $("date").value;
+  $("submitBtn").disabled = true; $("dlgMsg").textContent = "";
+  const { error } = await sb.from("bookings").insert({
+    court_id: s.c.id, starts_at: at(day, s.start).toISOString(), ends_at: at(day, s.end).toISOString(),
+    customer_name: $("cn").value.trim(), customer_phone: $("cp").value.trim(), customer_email: $("ce").value.trim() || null,
+    payment_method: document.querySelector("[name=pm]:checked").value,
+    payment_reference: $("ref").value.trim() || null
+  });
+  $("submitBtn").disabled = false;
+  if (error) {
+    $("dlgMsg").textContent = error.code === "23P01" ? "Someone just took that time. Pick another slot." : "Couldn't save your booking: " + error.message;
+    if (error.code === "23P01") { $("dlg").close(); drawGrid(); }
+    return;
+  }
+  $("dlg").close(); $("payForm").reset();
+  $("bookMsg").className = "msg ok";
+  $("bookMsg").textContent = `Booked: ${s.text}. We'll confirm once your payment is checked.`;
+  drawGrid();
+});
+
+$("date").onchange = drawGrid;
+$("prev").onclick = () => { const d = new Date($("date").value + "T00:00"); d.setDate(d.getDate() - 1); $("date").value = ymd(d); drawGrid(); };
+$("next").onclick = () => { const d = new Date($("date").value + "T00:00"); d.setDate(d.getDate() + 1); $("date").value = ymd(d); drawGrid(); };
+
+// ---------- Admin dashboard ----------
+async function initAdmin() {
+  if (!configured) { $("loginMsg").textContent = "Connect Supabase first."; return; }
+  const { data } = await sb.auth.getSession();
+  if (data.session) await openDash(); 
+}
+$("login").onsubmit = async e => {
+  e.preventDefault(); $("loginMsg").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value, password: $("pw").value });
+  if (error) { $("loginMsg").textContent = error.message; return; }
+  await openDash();
+};
+async function openDash() {
+  const { data: ok } = await sb.from("admins").select("user_id").limit(1);
+  if (!ok || !ok.length) { $("loginMsg").textContent = "This account isn't a staff admin yet."; await sb.auth.signOut(); return; }
+  $("login").classList.add("hidden"); $("dash").classList.remove("hidden");
+  if (!$("from").value) { $("from").value = ymd(new Date()); const t = new Date(); t.setDate(t.getDate() + 7); $("to").value = ymd(t); }
+  loadBookings();
+}
+$("logout").onclick = async () => { await sb.auth.signOut(); $("dash").classList.add("hidden"); $("login").classList.remove("hidden"); };
+$("refresh").onclick = loadBookings;
+["from","to","fstatus"].forEach(id => $(id).onchange = loadBookings);
+
+async function loadBookings() {
+  let q = sb.from("bookings").select("*, courts(name)").order("starts_at")
+    .gte("starts_at", at($("from").value, 0).toISOString()).lt("starts_at", at($("to").value, 24).toISOString());
+  if ($("fstatus").value) q = q.eq("status", $("fstatus").value);
+  const { data, error } = await q;
+  if (error) { $("dashMsg").className = "msg err"; $("dashMsg").textContent = error.message; return; }
+  const live = data.filter(b => b.status !== "cancelled"), paid = data.filter(b => b.payment_status === "paid");
+  const by = {}; paid.forEach(b => by[b.payment_method] = (by[b.payment_method] || 0) + Number(b.amount));
+  const hours = live.reduce((s, b) => s + (new Date(b.ends_at) - new Date(b.starts_at)) / 36e5, 0);
+  $("stats").innerHTML =
+    `<div class="stat"><b>${live.length}</b><span>Active bookings</span></div>
+     <div class="stat"><b>${data.filter(b => b.status === "pending").length}</b><span>Awaiting confirmation</span></div>
+     <div class="stat"><b>${peso(paid.reduce((s, b) => s + Number(b.amount), 0))}</b><span>Collected</span></div>
+     <div class="stat"><b>${peso(live.filter(b => b.payment_status === "unpaid").reduce((s, b) => s + Number(b.amount), 0))}</b><span>Still unpaid</span></div>
+     <div class="stat"><b>${hours}</b><span>Court hours booked</span></div>` +
+    Object.entries(by).map(([k, v]) => `<div class="stat"><b>${peso(v)}</b><span>Paid via ${esc(methods.find(m => m.code === k)?.label || k)}</span></div>`).join("");
+  $("rows").innerHTML = data.length ? data.map(b => {
+    const s = new Date(b.starts_at), e = new Date(b.ends_at);
+    return `<tr><td>${s.toLocaleDateString("en-PH",{month:"short",day:"numeric"})}<br>${hr(s.getHours())} to ${hr(e.getHours() || 24)}</td>
+      <td>${esc(b.courts?.name)}</td>
+      <td>${esc(b.customer_name)}<br><span class="note">${esc(b.customer_phone)}</span></td>
+      <td>${esc(methods.find(m => m.code === b.payment_method)?.label || b.payment_method)}<br><span class="note">${esc(b.payment_reference || "")}</span></td>
+      <td>${peso(b.amount)}<br><span class="tag ${b.payment_status}">${b.payment_status}</span></td>
+      <td><span class="tag ${b.status}">${b.status}</span></td>
+      <td>${b.status === "cancelled" ? "" : `
+        ${b.payment_status === "unpaid" ? `<button class="btn sm" data-id="${b.id}" data-act="paid">Mark paid</button> ` : ""}
+        ${b.status === "pending" ? `<button class="btn sm alt" data-id="${b.id}" data-act="confirm">Confirm</button> ` : ""}
+        <button class="btn sm alt" data-id="${b.id}" data-act="cancel">Cancel</button>`}</td></tr>`;
+  }).join("") : `<tr><td colspan="7">No bookings in this range.</td></tr>`;
+}
+$("rows").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const patch = { paid: { payment_status: "paid", status: "confirmed" }, confirm: { status: "confirmed" }, cancel: { status: "cancelled" } }[b.dataset.act];
+  if (b.dataset.act === "cancel" && !confirm("Cancel this booking? The slot becomes available again.")) return;
+  const { error } = await sb.from("bookings").update(patch).eq("id", b.dataset.id);
+  $("dashMsg").className = "msg " + (error ? "err" : "ok");
+  $("dashMsg").textContent = error ? error.message : "Updated.";
+  loadBookings();
+});
+
+// ---------- Start ----------
+(async () => {
+  $("date").value = ymd(new Date());
+  await loadBase();
+  drawGrid();
+})();
+</script>
+</body>
+</html>
