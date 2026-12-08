@@ -295,7 +295,10 @@ async function openDash() {
  const { data: ok } = await sb.from("admins").select("role").eq("user_id", s.session.user.id);
   if (!ok || !ok.length) { $("loginMsg").textContent = "This account isn't a staff admin yet."; await sb.auth.signOut(); return; }
   role = ok[0].role || "owner";
-  $("logout").textContent = "Sign out (" + role + ")";
+  $("logout").onclick = async () => {
+  if (!confirm("Sign out of the dashboard?")) return;
+  await sb.auth.signOut(); $("dash").classList.add("hidden"); $("login").classList.remove("hidden");
+};
   $("login").classList.add("hidden"); $("dash").classList.remove("hidden");
   if (!$("from").value) { $("from").value = ymd(new Date()); const t = new Date(); t.setDate(t.getDate() + 7); $("to").value = ymd(t); }
   loadBookings();
