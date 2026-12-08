@@ -120,6 +120,7 @@ th{background:#e6eff7;font-weight:700}
   <form method="dialog" class="form" id="payForm">
     <div><h2>Confirm your booking</h2><p class="note" id="sum"></p></div>
     <label>Full name <input id="cn" required autocomplete="name"></label>
+    <label>Paddle rental (₱150 each) <input id="pad" type="number" min="0" max="8" value="0" inputmode="numeric"></label>
     <label>Mobile number <input id="cp" type="tel" required autocomplete="tel"></label>
     <label>Email (optional) <input id="ce" type="email" autocomplete="email"></label>
     <fieldset class="pay" id="methods" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">How will you pay?</legend></fieldset>
@@ -235,9 +236,15 @@ function updateCart() {
 }
 
 // ---------- Checkout ----------
+const PADDLE_RATE = 150;
+const paddles = () => Math.min(8, Math.max(0, Math.floor(+$("pad").value) || 0));
+function refreshSum() {
+  const s = summary(), p = paddles();
+  $("sum").textContent = `${s.text} · ${p ? `${p} paddle${p > 1 ? "s" : ""} · ` : ""}${peso(s.total + p * PADDLE_RATE)}`;
+}
+$("pad").addEventListener("input", refreshSum);
 $("checkout").onclick = () => {
-  const s = summary();
-  $("sum").textContent = `${s.text} · ${peso(s.total)}`;
+  refreshSum();
   $("methods").innerHTML = methods.map((m, i) => `<label><input type="radio" name="pm" value="${esc(m.code)}" ${i === 0 ? "checked" : ""}> ${esc(m.label)}</label>`).join("") ;
   $("methods").insertAdjacentHTML("afterbegin", '<legend style="font-weight:600;font-size:14px;margin-bottom:6px">How will you pay?</legend>');
   methodChanged(); $("dlgMsg").textContent = ""; $("dlg").showModal();
@@ -260,7 +267,8 @@ $("payForm").addEventListener("submit", async e => {
     court_id: s.c.id, starts_at: at(day, s.start).toISOString(), ends_at: at(day, s.end).toISOString(),
     customer_name: $("cn").value.trim(), customer_phone: $("cp").value.trim(), customer_email: $("ce").value.trim() || null,
     payment_method: document.querySelector("[name=pm]:checked").value,
-    payment_reference: $("ref").value.trim() || null
+    payment_reference: $("ref").value.trim() || null,
+    paddles: paddles(), amount: s.total + paddles() * PADDLE_RATE
   });
   $("submitBtn").disabled = false;
   if (error) {
@@ -291,7 +299,7 @@ $("login").onsubmit = async e => {
   await openDash();
 };
 async function openDash() {
-  const { data: s } = await sb.auth.getSession();
+ const { data: s } = await sb.auth.getSession();
  const { data: ok } = await sb.from("admins").select("role").eq("user_id", s.session.user.id);
   if (!ok || !ok.length) { $("loginMsg").textContent = "This account isn't a staff admin yet."; await sb.auth.signOut(); return; }
   role = ok[0].role || "owner";
@@ -326,7 +334,7 @@ async function loadBookings() {
   $("rows").innerHTML = data.length ? data.map(b => {
     const s = new Date(b.starts_at), e = new Date(b.ends_at);
     return `<tr><td>${s.toLocaleDateString("en-PH",{month:"short",day:"numeric"})}<br>${hr(s.getHours())} to ${hr(e.getHours() || 24)}</td>
-      <td>${esc(b.courts?.name)}</td>
+      <td>${esc(b.courts?.name)}${b.paddles ? `<br><span class="note">${b.paddles} paddle${b.paddles > 1 ? "s" : ""}</span>` : ""}</td>
       <td>${esc(b.customer_name)}<br><span class="note">${esc(b.customer_phone)}</span></td>
       <td>${esc(methods.find(m => m.code === b.payment_method)?.label || b.payment_method)}<br><span class="note">${esc(b.payment_reference || "")}</span></td>
       <td>${peso(b.amount)}<br><span class="tag ${b.payment_status}">${b.payment_status}</span></td>
