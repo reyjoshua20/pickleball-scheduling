@@ -149,7 +149,7 @@ const at = (day, h) => { const d = new Date(day + "T00:00:00"); d.setHours(h); r
 
 const configured = !SUPABASE_URL.includes("YOUR-PROJECT");
 const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-let courts = [], methods = [], taken = [], picked = { court: null, hours: [] };
+let courts = [], methods = [], taken = [], picked = { court: null, hours: [] }, role = "staff";
 
 
 function show(tab) {
@@ -291,8 +291,11 @@ $("login").onsubmit = async e => {
   await openDash();
 };
 async function openDash() {
-  const { data: ok } = await sb.from("admins").select("user_id").limit(1);
+  const { data: s } = await sb.auth.getSession();
+ const { data: ok } = await sb.from("admins").select("role").eq("user_id", s.session.user.id);
   if (!ok || !ok.length) { $("loginMsg").textContent = "This account isn't a staff admin yet."; await sb.auth.signOut(); return; }
+  role = ok[0].role || "owner";
+  $("logout").textContent = "Sign out (" + role + ")";
   $("login").classList.add("hidden"); $("dash").classList.remove("hidden");
   if (!$("from").value) { $("from").value = ymd(new Date()); const t = new Date(); t.setDate(t.getDate() + 7); $("to").value = ymd(t); }
   loadBookings();
@@ -328,7 +331,7 @@ async function loadBookings() {
       <td>${b.status === "cancelled" ? "" : `
         ${b.payment_status === "unpaid" ? `<button class="btn sm" data-id="${b.id}" data-act="paid">Mark paid</button> ` : ""}
         ${b.status === "pending" ? `<button class="btn sm alt" data-id="${b.id}" data-act="confirm">Confirm</button> ` : ""}
-        <button class="btn sm alt" data-id="${b.id}" data-act="cancel">Cancel</button>`}</td></tr>`;
+         ${role === "owner" ? `<button class="btn sm alt" data-id="${b.id}" data-act="cancel">Cancel</button>` : ""}`}</td></tr>`;
   }).join("") : `<tr><td colspan="7">No bookings in this range.</td></tr>`;
 }
 $("rows").addEventListener("click", async e => {
