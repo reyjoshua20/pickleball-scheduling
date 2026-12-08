@@ -38,6 +38,7 @@ input,select{font:inherit;padding:9px 11px;border:1.5px solid #b8c7c3;border-rad
 .slot[aria-pressed=true]{background:var(--ball);color:var(--ink);font-weight:700}
 .slot[disabled]{background:rgba(18,32,43,.35);color:#c9d6dd;cursor:not-allowed;text-decoration:line-through}
 .slot.past{opacity:.35}
+.slot.booked{text-decoration:none;font-weight:600;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cart{position:sticky;bottom:12px;margin-top:16px;background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .cart .btn{background:var(--ball);color:var(--ink)}
 dialog{border:0;border-radius:14px;padding:24px;max-width:460px;width:calc(100% - 32px)}
@@ -133,11 +134,11 @@ th{background:#e6eff7;font-weight:700}
 </dialog>
 
 <script>
-// ====== 1. Add your Supabase project details (Project Settings > API) ======
+
 const SUPABASE_URL = "https://uqlamhbsxrawpnjfyeea.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_UG1rAQglScU4ECAAe0bcBQ_3rqso96m";
 const OPEN_HOUR = 6, CLOSE_HOUR = 22;   // first slot 6:00, last slot ends 22:00
-// ============================================================================
+
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -150,7 +151,7 @@ const configured = !SUPABASE_URL.includes("YOUR-PROJECT");
 const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 let courts = [], methods = [], taken = [], picked = { court: null, hours: [] };
 
-// ---------- Tabs ----------
+
 function show(tab) {
   $("book").classList.toggle("hidden", tab !== "book");
   $("admin").classList.toggle("hidden", tab !== "admin");
@@ -185,7 +186,7 @@ async function loadTaken() {
   taken = data || [];
 }
 
-const isTaken = (court, h, day) => taken.some(t => t.court_id === court &&
+const takenBy = (court, h, day) => taken.find(t => t.court_id === court &&
   new Date(t.starts_at) < at(day, h + 1) && new Date(t.ends_at) > at(day, h));
 
 async function drawGrid() {
@@ -197,8 +198,8 @@ async function drawGrid() {
   for (let h = OPEN_HOUR; h < CLOSE_HOUR; h++) {
     html += `<div class="t">${hr(h)}</div>`;
     for (const c of courts) {
-      const past = at(day, h + 1) <= now, busy = isTaken(c.id, h, day);
-      html += `<div><button class="slot ${past ? "past" : ""}" data-c="${c.id}" data-h="${h}" aria-pressed="false" ${past || busy ? "disabled" : ""}>${busy ? "Taken" : "Open"}</button></div>`;
+      const past = at(day, h + 1) <= now, b = takenBy(c.id, h, day);
+      html += `<div><button class="slot ${past ? "past" : ""} ${b ? "booked" : ""}" data-c="${c.id}" data-h="${h}" aria-pressed="false" ${past || b ? "disabled" : ""}>${b ? esc(b.display_name || "Booked") : "Open"}</button></div>`;
     }
   }
   g.innerHTML = html;
