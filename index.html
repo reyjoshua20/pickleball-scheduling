@@ -127,6 +127,7 @@ th{background:#e6eff7;font-weight:700}
     <label>Email (optional) <input id="ce" type="email" autocomplete="email"></label>
     <fieldset class="pay" id="methods" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">How will you pay?</legend></fieldset>
     <p class="note" id="instr"></p>
+    <img id="qr" class="hidden" alt="Payment QR code" style="width:100%;max-width:240px;margin:0 auto;border-radius:10px;border:1.5px solid #b8c7c3">
     <label id="refWrap" class="hidden">Payment reference number <input id="ref"></label>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button type="button" class="btn alt" id="cancelDlg">Cancel</button>
@@ -256,6 +257,9 @@ function methodChanged() {
   $("instr").textContent = m?.instructions || "";
   $("refWrap").classList.toggle("hidden", !m?.requires_reference);
   $("ref").required = !!m?.requires_reference;
+  const qr = $("qr");
+  if (m?.qr_url) { qr.src = m.qr_url; qr.classList.remove("hidden"); }
+  else { qr.classList.add("hidden"); qr.removeAttribute("src"); }
 }
 $("methods").addEventListener("change", methodChanged);
 $("cancelDlg").onclick = () => $("dlg").close();
