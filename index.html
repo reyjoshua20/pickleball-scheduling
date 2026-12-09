@@ -121,6 +121,10 @@ th{background:#e6eff7;font-weight:700}
         <button class="btn alt" id="refresh">Refresh</button>
         <button class="btn alt" id="logout">Sign out</button>
       </div>
+      <div id="priceBox" class="hidden" style="margin-bottom:20px">
+           <h3 style="margin:0 0 8px">Court prices (per hour)</h3>
+           <div class="stats" id="prices"></div>
+      </div>
       <div class="stats" id="stats"></div>
       <div class="tw"><table>
         <thead><tr><th>When</th><th>Court</th><th>Player</th><th>Payment</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
@@ -373,7 +377,26 @@ $("rows").addEventListener("click", async e => {
   $("dashMsg").textContent = error ? error.message : "Updated.";
   loadBookings();
 });
-
+async function loadPrices() {
+  if (role !== "owner") { $("priceBox").classList.add("hidden"); return; }
+  const { data, error } = await sb.from("courts").select("id,name,hourly_rate").order("id");
+  if (error) { $("dashMsg").className = "msg err"; $("dashMsg").textContent = error.message; return; }
+  $("priceBox").classList.remove("hidden");
+  $("prices").innerHTML = data.map(c =>
+    `<div class="stat"><label>${esc(c.name)} (₱/hr)
+       <input type="number" min="0" step="10" value="${c.hourly_rate}" data-price="${c.id}"></label>
+     <button class="btn sm" style="margin-top:8px" data-save="${c.id}">Save</button></div>`).join("");
+}
+$("prices").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-save]"); if (!b) return;
+  const id = +b.dataset.save, val = Number(document.querySelector(`input[data-price="${id}"]`).value);
+  if (!(val >= 0)) { $("dashMsg").className = "msg err"; $("dashMsg").textContent = "Enter a valid price."; return; }
+  const { data, error } = await sb.from("courts").update({ hourly_rate: val }).eq("id", id).select();
+  const ok = !error && data && data.length;
+  $("dashMsg").className = "msg " + (ok ? "ok" : "err");
+  $("dashMsg").textContent = ok ? "Price updated. New bookings will use it." : (error?.message || "Not allowed to change prices.");
+  if (ok) { await loadBase(); drawGrid(); }
+});
 // ---------- Start ----------
 (async () => {
   $("date").value = ymd(new Date());
